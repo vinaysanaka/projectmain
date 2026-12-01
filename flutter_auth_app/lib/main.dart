@@ -1,26 +1,30 @@
 import 'package:flutter/material.dart';
-import 'screens/login_screen.dart'; // Adjust this to match your exact screens folder path
+
+import 'screens/session_startup_screen.dart';
 
 void main() {
-  // Ensures all native engine bindings are active before loading the app
-  WidgetsFlutterBinding.ensureInitialized();
-  runApp(const MyApp());
+  runApp(const DocScannerApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class DocScannerApp extends StatelessWidget {
+  const DocScannerApp({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: const Color(0xFF315CBB),
+    );
     return MaterialApp(
-      title: 'Spring Boot Authentication',
-      debugShowCheckedModeBanner: false, // Removes the red debug banner from the corner
+      debugShowCheckedModeBanner: false,
+      title: 'DocScanner',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
+        colorScheme: colorScheme,
         useMaterial3: true,
+        inputDecorationTheme: const InputDecorationTheme(
+          border: OutlineInputBorder(),
+        ),
       ),
-      // Starts your application directly on the live database-connected Login View
-      home: const LoginScreen(),
+      home: const SessionStartupScreen(),
     );
   }
 }

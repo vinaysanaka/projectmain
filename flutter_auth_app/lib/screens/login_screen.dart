@@ -39,7 +39,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final typedEmail = _emailController.text.trim();
       final typedPassword = _passwordController.text;
 
-      final successMessage = await _authService.loginUser(
+      final authResponse = await _authService.loginUser(
         typedEmail,
         typedPassword,
       );
@@ -47,7 +47,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(successMessage),
+            content: Text(authResponse.message),
             backgroundColor: Colors.green,
           ),
         );
@@ -55,7 +55,11 @@ class _LoginScreenState extends State<LoginScreen> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (context) => WelcomeScreen(email: typedEmail),
+            builder: (context) => WelcomeScreen(
+              email: authResponse.email.isNotEmpty
+                  ? authResponse.email
+                  : typedEmail,
+            ),
           ),
         );
       }
@@ -94,10 +98,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     key: const Key('login_email_field'),
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       labelText: 'Email',
-                      border: const OutlineInputBorder(),
-                      prefixIcon: const Icon(Icons.email),
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.email),
                     ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
@@ -115,10 +119,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _passwordController,
                     obscureText: true,
                     key: const Key('login_password_field'),
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       labelText: 'Password',
-                      border: const OutlineInputBorder(),
-                      prefixIcon: const Icon(Icons.lock),
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.lock),
                     ),
                     validator: (value) {
                       if (value == null || value.isEmpty) {
@@ -137,10 +141,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     height: 50,
                     child: _isLoading
                         ? const Center(child: CircularProgressIndicator())
-                        : ElevatedButton(
+                        : ElevatedButton.icon(
                             onPressed: _login,
                             key: const Key('login_submit_button'),
-                            child: const Text(
+                            icon: const Icon(Icons.arrow_forward),
+                            label: const Text(
                               'Login',
                               style: TextStyle(fontSize: 18),
                             ),
@@ -149,11 +154,24 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 16),
 
                   TextButton(
-                    onPressed: () {
-                      Navigator.push(
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final registeredEmail = await Navigator.push<String>(
                         context,
                         MaterialPageRoute(
                           builder: (context) => const RegisterScreen(),
+                        ),
+                      );
+                      if (!mounted) return;
+                      if (registeredEmail == null) return;
+
+                      _emailController.text = registeredEmail;
+                      messenger.showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Account created. Please log in to continue.',
+                          ),
+                          backgroundColor: Colors.green,
                         ),
                       );
                     },

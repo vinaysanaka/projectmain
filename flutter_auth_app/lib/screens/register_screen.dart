@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
-
 import 'dart:convert';
+
+import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
 
@@ -34,19 +34,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
 
     try {
-      final responseMessage = await _authService.registerUser(
+      final authResponse = await _authService.registerUser(
         _emailController.text.trim(),
         _passwordController.text,
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(responseMessage),
-            backgroundColor: Colors.green,
-          ),
+        Navigator.pop(
+          context,
+          authResponse.email.isNotEmpty
+              ? authResponse.email
+              : _emailController.text.trim(),
         );
-        Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
@@ -66,7 +65,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Account Registration')),
+      appBar: AppBar(
+        leading: const BackButton(),
+        title: const Text('Account Registration'),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -117,10 +119,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     height: 50,
                     child: _isLoading
                         ? const Center(child: CircularProgressIndicator())
-                        : ElevatedButton(
+                        : ElevatedButton.icon(
                             onPressed: _register,
                             key: const Key('reg_save_button'),
-                            child: const Text(
+                            icon: const Icon(Icons.arrow_forward),
+                            label: const Text(
                               'Create Account',
                               style: TextStyle(fontSize: 18),
                             ),

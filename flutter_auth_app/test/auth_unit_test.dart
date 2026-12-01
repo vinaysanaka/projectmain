@@ -1,13 +1,20 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_auth_app/core/token_storage.dart';
 import 'package:flutter_auth_app/services/auth_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late Dio api;
   late AuthService authService;
 
   setUp(() {
-    api = Dio(BaseOptions(baseUrl: 'http://localhost:8080/api/auth'));
+    FlutterSecureStorage.setMockInitialValues({});
+    api = Dio(BaseOptions(baseUrl: 'http://localhost:8080'));
     authService = AuthService(api: api);
   });
 
@@ -24,23 +31,28 @@ void main() {
           onRequest: (options, handler) {
             request = options;
             handler.resolve(
-              Response<String>(
+              Response<Map<String, dynamic>>(
                 requestOptions: options,
                 statusCode: 201,
-                data: 'User registered successfully!',
+                data: {
+                  'token': 'registration-token-must-not-be-saved',
+                  'email': 'person@example.com',
+                  'message': 'User registered successfully!',
+                },
               ),
             );
           },
         ),
       );
 
-      final message = await authService.registerUser(
+      final response = await authService.registerUser(
         '  person@example.com ',
         'correct-horse',
       );
 
-      expect(message, 'User registered successfully!');
-      expect(request?.path, '/register');
+      expect(response.message, 'User registered successfully!');
+      expect(await TokenStorage.getToken(), isNull);
+      expect(request?.path, '/api/auth/register');
       expect(request?.method, 'POST');
       expect(
         request?.uri.toString(),
@@ -60,25 +72,82 @@ void main() {
         onRequest: (options, handler) {
           request = options;
           handler.resolve(
-            Response<String>(
+            Response<Map<String, dynamic>>(
               requestOptions: options,
               statusCode: 200,
-              data: 'Login successful! Welcome person@example.com',
+              data: {
+                'token': 'login-token',
+                'email': 'person@example.com',
+                'message': 'Login successful!',
+              },
             ),
           );
         },
       ),
     );
 
-    final message = await authService.loginUser(
+    final response = await authService.loginUser(
       'person@example.com',
       ' pass word ',
     );
 
-    expect(message, 'Login successful! Welcome person@example.com');
-    expect(request?.path, '/login');
+    expect(response.message, 'Login successful!');
+    expect(await TokenStorage.getToken(), 'login-token');
+    expect(request?.path, '/api/auth/login');
     expect(request?.uri.toString(), 'http://localhost:8080/api/auth/login');
     expect(request?.data['password'], ' pass word ');
+  });
+
+  test('login rejects a successful response without a token', () async {
+    api.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'email': 'person@example.com',
+                'message': 'Login successful!',
+              },
+            ),
+          );
+        },
+      ),
+    );
+
+    await expectLater(
+      authService.loginUser('person@example.com', 'correct-horse'),
+      throwsA(
+        isA<AuthException>().having(
+          (error) => error.message,
+          'message',
+          'The authentication server did not return a login token.',
+        ),
+      ),
+    );
+  });
+
+  test('restores the email from a saved JWT that has not expired', () async {
+    final token = _jwtFor(
+      subject: 'person@example.com',
+      expiresAt: DateTime.utc(2030).millisecondsSinceEpoch ~/ 1000,
+    );
+    await TokenStorage.saveToken(token);
+
+    expect(await authService.restoreSessionEmail(), 'person@example.com');
+    expect(await TokenStorage.getToken(), token);
+  });
+
+  test('clears a saved JWT that has expired', () async {
+    final token = _jwtFor(
+      subject: 'person@example.com',
+      expiresAt: DateTime.utc(2020).millisecondsSinceEpoch ~/ 1000,
+    );
+    await TokenStorage.saveToken(token);
+
+    expect(await authService.restoreSessionEmail(), isNull);
+    expect(await TokenStorage.getToken(), isNull);
   });
 
   test(
@@ -113,4 +182,12 @@ void main() {
       );
     },
   );
+}
+
+String _jwtFor({required String subject, required int expiresAt}) {
+  String encodeSegment(String value) =>
+      base64Url.encode(utf8.encode(value)).replaceAll('=', '');
+
+  return '${encodeSegment('{"alg":"HS256","typ":"JWT"}')}'
+      '.${encodeSegment('{"sub":"$subject","exp":$expiresAt}')}.signature';
 }
