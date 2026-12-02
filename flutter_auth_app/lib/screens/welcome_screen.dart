@@ -8,7 +8,7 @@ import 'scanner_preview_screen.dart';
 import '../services/auth_service.dart';
 
 class WelcomeScreen extends StatefulWidget {
-  final String? email; // Optional email parameter
+  final String? email;
 
   const WelcomeScreen({super.key, this.email});
 
@@ -21,6 +21,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   final DocumentService _documentService = DocumentService();
   List<DocumentModel> _documents = [];
   bool _isLoading = true;
+  String _searchQuery = '';
 
   @override
   void initState() {
@@ -177,177 +178,468 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   }
 
   Widget _buildDashboard() {
+    const navy = Color(0xFF172B4D);
+    const blue = Color(0xFF315FEA);
+
+    final filteredDocuments = _documents.where((doc) {
+      return doc.title.toLowerCase().contains(_searchQuery.toLowerCase());
+    }).toList();
+
+    final totalPages = _documents.fold<int>(
+      0,
+      (total, doc) => total + doc.pageCount,
+    );
+
     return Scaffold(
+      backgroundColor: const Color(0xFFF5F7FC),
+
       appBar: AppBar(
-        title: const Text('My PDFs'),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        titleSpacing: 20,
+
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'DocuScan',
+              style: TextStyle(
+                color: navy,
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            Text(
+              'Your documents, all in one place',
+              style: TextStyle(color: Colors.grey, fontSize: 11),
+            ),
+          ],
+        ),
+
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
             onPressed: _loadDocuments,
-            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh_rounded, color: navy),
           ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: _logout,
-            tooltip: 'Logout',
+
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert, color: navy),
+            onSelected: (value) {
+              if (value == 'logout') {
+                _logout();
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'logout',
+                child: Row(
+                  children: [
+                    Icon(Icons.logout),
+                    SizedBox(width: 10),
+                    Text('Logout'),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _createDocument,
-                    icon: const Icon(Icons.document_scanner_outlined),
-                    label: const Text('Scan document'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
+
+      body: SafeArea(
+        top: false,
+        child: RefreshIndicator(
+          onRefresh: _loadDocuments,
+
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(18),
+
+            children: [
+              // Welcome section
+
+              const Text(
+                'Welcome Back!',
+                style: TextStyle(
+                  fontSize: 27,
+                  fontWeight: FontWeight.bold,
+                  color: navy,
+                ),
+              ),
+
+              const SizedBox(height: 6),
+
+              const Text(
+                'Scan, convert and manage your documents easily.',
+                style: TextStyle(color: Colors.black54, fontSize: 14),
+              ),
+
+              const SizedBox(height: 22),
+
+              // Scan banner
+              Container(
+                padding: const EdgeInsets.all(20),
+
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF315FEA), Color(0xFF6848D8)],
+                  ),
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: [
+                    BoxShadow(
+                      color: blue.withValues(alpha: 0.20),
+                      blurRadius: 15,
+                      offset: const Offset(0, 7),
                     ),
+                  ],
+                ),
+
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+
+                  children: [
+                    const Icon(
+                      Icons.document_scanner_rounded,
+                      color: Colors.white,
+                      size: 42,
+                    ),
+
+                    const SizedBox(height: 15),
+
+                    const Text(
+                      'Turn Paper into PDF',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 21,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+
+                    const SizedBox(height: 7),
+
+                    const Text(
+                      'Scan documents or upload files '
+                      'and convert them into PDF.',
+                      style: TextStyle(color: Colors.white70, fontSize: 13),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+
+                      children: [
+                        ElevatedButton.icon(
+                          onPressed: _createDocument,
+                          icon: const Icon(Icons.camera_alt),
+                          label: const Text('Scan Document'),
+
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: blue,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 15,
+                              vertical: 13,
+                            ),
+                          ),
+                        ),
+
+                        OutlinedButton.icon(
+                          onPressed: _uploadDocument,
+                          icon: const Icon(Icons.upload_file),
+                          label: const Text('Upload File'),
+
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 15,
+                              vertical: 13,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 25),
+
+              // Statistics
+              const Text(
+                'Your Overview',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.bold,
+                  color: navy,
+                ),
+              ),
+
+              const SizedBox(height: 15),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildStatCard(
+                      'Total PDFs',
+                      _isLoading ? '—' : '${_documents.length}',
+                      Icons.picture_as_pdf,
+                      Colors.red,
+                    ),
+                  ),
+
+                  const SizedBox(width: 12),
+
+                  Expanded(
+                    child: _buildStatCard(
+                      'Total Pages',
+                      _isLoading ? '—' : '$totalPages',
+                      Icons.description,
+                      blue,
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 25),
+
+              // Documents heading
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'My Documents',
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                      color: navy,
+                    ),
+                  ),
+
+                  Text(
+                    '${_documents.length} Files',
+                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 14),
+
+              // Search bar
+              TextField(
+                onChanged: (value) {
+                  setState(() {
+                    _searchQuery = value;
+                  });
+                },
+
+                decoration: InputDecoration(
+                  hintText: 'Search your PDFs...',
+                  prefixIcon: const Icon(Icons.search),
+
+                  filled: true,
+                  fillColor: Colors.white,
+
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(15),
+                    borderSide: BorderSide.none,
+                  ),
+
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(15),
+                    borderSide: const BorderSide(color: Color(0xFFE8ECF4)),
+                  ),
+
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(15),
+                    borderSide: const BorderSide(color: blue),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _uploadDocument,
-                    icon: const Icon(Icons.upload_file),
-                    label: const Text('Upload from device'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
-                    ),
+              ),
+
+              const SizedBox(height: 15),
+
+              // PDF list
+              if (_isLoading)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(30),
+                    child: CircularProgressIndicator(),
                   ),
+                )
+              else if (_documents.isEmpty)
+                _buildEmptyState()
+              else if (filteredDocuments.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(25),
+                  child: Center(child: Text('No matching documents found')),
+                )
+              else
+                ...filteredDocuments.map((doc) => _buildPDFCard(doc)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Statistics card
+
+  Widget _buildStatCard(
+    String title,
+    String count,
+    IconData icon,
+    Color color,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(17),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 30),
+
+          const SizedBox(width: 12),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+
+              children: [
+                Text(
+                  count,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+
+                Text(
+                  title,
+                  style: const TextStyle(color: Colors.grey, fontSize: 11),
                 ),
               ],
             ),
           ),
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : RefreshIndicator(
-                    onRefresh: _loadDocuments,
-                    child: _documents.isEmpty
-                        ? ListView(
-                            children: [
-                              const SizedBox(height: 100),
-                              Icon(
-                                Icons.folder_open,
-                                size: 72,
-                                color: Colors.grey.shade400,
-                              ),
-                              const SizedBox(height: 12),
-                              const Center(
-                                child: Text(
-                                  'No PDFs yet',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              const Center(
-                                child: Text(
-                                  'Scan a document or upload a PDF, image, or '
-                                  'text file from your device.',
-                                ),
-                              ),
-                            ],
-                          )
-                        : ListView.separated(
-                            padding: const EdgeInsets.all(12),
-                            itemCount: _documents.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 8),
-                            itemBuilder: (context, index) {
-                              final doc = _documents[index];
-                              return Card(
-                                elevation: 2,
-                                child: ListTile(
-                                  leading: const CircleAvatar(
-                                    backgroundColor: Colors.redAccent,
-                                    child: Icon(
-                                      Icons.picture_as_pdf,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  title: Text(
-                                    '${doc.title}.pdf',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    '${doc.formattedDate}\n'
-                                    '${doc.pageCount} page(s) • ${doc.formattedSize}',
-                                  ),
-                                  onTap: () => _openDocument(doc),
-                                  isThreeLine: true,
-                                  trailing: PopupMenuButton<String>(
-                                    onSelected: (action) {
-                                      if (action == 'print') {
-                                        _printDocument(doc);
-                                      } else if (action == 'share') {
-                                        _shareDocument(doc);
-                                      } else if (action == 'download') {
-                                        _downloadDocument(doc);
-                                      } else if (action == 'delete') {
-                                        _deleteDocument(doc);
-                                      }
-                                    },
-                                    itemBuilder: (context) => const [
-                                      PopupMenuItem(
-                                        value: 'print',
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.print_outlined),
-                                            SizedBox(width: 12),
-                                            Text('Print'),
-                                          ],
-                                        ),
-                                      ),
-                                      PopupMenuItem(
-                                        value: 'share',
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.share_outlined),
-                                            SizedBox(width: 12),
-                                            Text('Share'),
-                                          ],
-                                        ),
-                                      ),
-                                      PopupMenuItem(
-                                        value: 'download',
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.download),
-                                            SizedBox(width: 12),
-                                            Text('Download'),
-                                          ],
-                                        ),
-                                      ),
-                                      PopupMenuItem(
-                                        value: 'delete',
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.delete_outline),
-                                            SizedBox(width: 12),
-                                            Text('Delete'),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                    icon: const Icon(Icons.more_vert),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                  ),
+        ],
+      ),
+    );
+  }
+
+  // Empty documents screen
+
+  Widget _buildEmptyState() {
+    return Container(
+      padding: const EdgeInsets.all(25),
+
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+
+      child: const Column(
+        children: [
+          Icon(Icons.folder_open_rounded, size: 65, color: Color(0xFF315FEA)),
+
+          SizedBox(height: 15),
+
+          Text(
+            'No Documents Yet',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+
+          SizedBox(height: 8),
+
+          Text(
+            'Start scanning or uploading files. '
+            'Your PDF documents will appear here.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey, fontSize: 13),
           ),
         ],
+      ),
+    );
+  }
+
+  // PDF document card
+
+  Widget _buildPDFCard(DocumentModel doc) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE8ECF4)),
+      ),
+
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+
+        leading: Container(
+          height: 48,
+          width: 48,
+
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFEEEE),
+            borderRadius: BorderRadius.circular(13),
+          ),
+
+          child: const Icon(Icons.picture_as_pdf, color: Colors.red, size: 28),
+        ),
+
+        title: Text(
+          '${doc.title}.pdf',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+        ),
+
+        subtitle: Text(
+          '${doc.formattedDate}\n'
+          '${doc.pageCount} Pages • ${doc.formattedSize}',
+          style: const TextStyle(color: Colors.grey, fontSize: 11, height: 1.5),
+        ),
+
+        isThreeLine: true,
+
+        onTap: () => _openDocument(doc),
+
+        trailing: PopupMenuButton<String>(
+          onSelected: (action) {
+            if (action == 'print') {
+              _printDocument(doc);
+            } else if (action == 'share') {
+              _shareDocument(doc);
+            } else if (action == 'download') {
+              _downloadDocument(doc);
+            } else if (action == 'delete') {
+              _deleteDocument(doc);
+            }
+          },
+
+          itemBuilder: (context) => const [
+            PopupMenuItem(value: 'print', child: Text('Print')),
+
+            PopupMenuItem(value: 'share', child: Text('Share')),
+
+            PopupMenuItem(value: 'download', child: Text('Download')),
+
+            PopupMenuItem(value: 'delete', child: Text('Delete')),
+          ],
+        ),
       ),
     );
   }
